@@ -74,6 +74,15 @@ function recordIncident(entry) {
 const URL_REGEX = /(?:https?:\/\/)?[a-z0-9](?:[a-z0-9\-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9\-]*[a-z0-9])?)+(?:\/[^\s<>]*)?/gi;
 const MARKDOWN_LINK_REGEX = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
 
+// Without a protocol, only treat a match as a URL if it ends in a letter-based
+// TLD or is a full IPv4 address. Otherwise prices and stats ("99.99", "6.5k")
+// count as hosts, and `new URL()` even expands "99.99" to the IP 99.0.0.99.
+function isPlausibleUrl(raw) {
+  if (/^https?:\/\//i.test(raw)) return true;
+  const host = raw.split('/')[0];
+  return isIpHost(host) || /\.(?:[a-z]{2,}|xn--[a-z0-9-]+)$/i.test(host);
+}
+
 function extractUrls(text) {
   if (!text) return [];
   const found = [];
@@ -86,6 +95,7 @@ function extractUrls(text) {
   const re = new RegExp(URL_REGEX.source, 'gi');
   let mm;
   while ((mm = re.exec(stripped)) !== null) {
+    if (!isPlausibleUrl(mm[0])) continue;
     found.push({ raw: mm[0], displayed: null, markdown: false });
   }
   return found;
